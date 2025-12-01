@@ -7,5 +7,5 @@ export default defineConfig({
     react(),
     tailwindcss()   // 🟢 Tailwind plugin added
   ],
-  base: "/gemini-ai/",   // GitHub Pages base URL
+  base: "/gemini-aii/",   // GitHub Pages base URL
 });
