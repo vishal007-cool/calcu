@@ -5,7 +5,9 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [
     react(),
-    tailwindcss()   // 🟢 Tailwind plugin added
+    tailwindcss()
   ],
-  base: "/gemini-aii/",   // GitHub Pages base URL
+
+  // Change to your repo name
+  base: "/calculator-app/",
 });
