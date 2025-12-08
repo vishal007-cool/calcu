@@ -1,404 +1,394 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
-  History, 
-  Delete, 
-  Calculator, 
+  Plus, 
+  Trash2, 
+  Check, 
+  X, 
   Moon, 
   Sun, 
-  RotateCcw,
-  Copy,
-  Check
+  Calendar, 
+  LayoutList, 
+  CheckCircle2, 
+  Circle,
+  Edit2,
+  Save,
+  Search,
+  Filter
 } from 'lucide-react';
 
-const App = () => {
-  const [display, setDisplay] = useState('0');
-  const [expression, setExpression] = useState('');
-  const [history, setHistory] = useState([]);
-  const [showHistory, setShowHistory] = useState(false);
-  const [isDarkMode, setIsDarkMode] = useState(true);
-  const [lastWasResult, setLastWasResult] = useState(false);
-  const [copied, setCopied] = useState(false);
+// --- Utility Components ---
 
-  // Constants
-  const MAX_DIGITS = 16;
-
-  // Keyboard support
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      const key = e.key;
-      
-      if (/[0-9]/.test(key)) handleNumber(key);
-      if (['+', '-', '*', '/', '%'].includes(key)) handleOperator(key);
-      if (key === 'Enter' || key === '=') handleEqual();
-      if (key === 'Backspace') handleBackspace();
-      if (key === 'Escape') handleClear();
-      if (key === '.') handleDecimal();
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [display, expression, lastWasResult]);
-
-  // Actions
-  const handleNumber = (num) => {
-    if (lastWasResult) {
-      setDisplay(num);
-      setLastWasResult(false);
-    } else {
-      if (display === '0') {
-        setDisplay(num);
-      } else if (display.replace('.', '').length < MAX_DIGITS) {
-        setDisplay(display + num);
-      }
-    }
-  };
-
-  const handleDecimal = () => {
-    if (lastWasResult) {
-      setDisplay('0.');
-      setLastWasResult(false);
-    } else if (!display.includes('.')) {
-      setDisplay(display + '.');
-    }
-  };
-
-  const handleOperator = (op) => {
-    const operator = op === '*' ? '×' : op === '/' ? '÷' : op;
-    setLastWasResult(false);
-    setExpression(`${display} ${operator} `);
-    setDisplay('0');
-  };
-
-  const handleEqual = () => {
-    if (!expression) return;
-
-    // Clean up expression for eval (using native JS math is safer if sanitized, 
-    // but for a simple calc app, parsing is cleaner)
-    const fullExpr = expression + display;
-    const sanitizedExpr = fullExpr
-      .replace(/×/g, '*')
-      .replace(/÷/g, '/');
-
-    try {
-      // Basic safe evaluation wrapper
-      // eslint-disable-next-line no-new-func
-      let result = new Function('return ' + sanitizedExpr)();
-      
-      // Handle precision issues (e.g. 0.1 + 0.2)
-      result = Math.round(result * 10000000000) / 10000000000;
-      
-      const resultStr = String(result);
-      
-      addToHistory(fullExpr, resultStr);
-      setDisplay(resultStr);
-      setExpression('');
-      setLastWasResult(true);
-    } catch (error) {
-      setDisplay('Error');
-      setLastWasResult(true);
-    }
-  };
-
-  const handleClear = () => {
-    setDisplay('0');
-    setExpression('');
-    setLastWasResult(false);
-  };
-
-  const handleBackspace = () => {
-    if (lastWasResult) {
-      setDisplay('0');
-      setLastWasResult(false);
-      return;
-    }
-    
-    if (display.length === 1) {
-      setDisplay('0');
-    } else {
-      setDisplay(display.slice(0, -1));
-    }
-  };
-
-  const handleScientific = (func) => {
-    const current = parseFloat(display);
-    let result = 0;
-    let expr = '';
-
-    switch (func) {
-      case 'sq':
-        result = current * current;
-        expr = `sqr(${current})`;
-        break;
-      case 'sqrt':
-        result = Math.sqrt(current);
-        expr = `√(${current})`;
-        break;
-      case 'sin':
-        result = Math.sin(current); // Note: assumes radians
-        expr = `sin(${current})`;
-        break;
-      case 'cos':
-        result = Math.cos(current);
-        expr = `cos(${current})`;
-        break;
-      case 'log':
-        result = Math.log10(current);
-        expr = `log(${current})`;
-        break;
-      case 'ln':
-        result = Math.log(current);
-        expr = `ln(${current})`;
-        break;
-      default:
-        return;
-    }
-
-    // Format result
-    result = Math.round(result * 10000000000) / 10000000000;
-    const resultStr = String(result);
-    
-    addToHistory(expr, resultStr);
-    setDisplay(resultStr);
-    setLastWasResult(true);
-  };
-
-  const handlePercent = () => {
-    const val = parseFloat(display);
-    const res = val / 100;
-    setDisplay(String(res));
-    setLastWasResult(true);
-  };
-
-  const handleToggleSign = () => {
-    setDisplay(String(parseFloat(display) * -1));
-  };
-
-  const addToHistory = (expr, res) => {
-    setHistory(prev => [{ expression: expr, result: res, id: Date.now() }, ...prev].slice(0, 50));
-  };
-
-  const clearHistory = () => {
-    setHistory([]);
-  };
-
-  const copyToClipboard = () => {
-    // navigator.clipboard might be blocked in some iframe contexts, trying execCommand fallback if needed
-    try {
-        const textarea = document.createElement('textarea');
-        textarea.value = display;
-        document.body.appendChild(textarea);
-        textarea.select();
-        document.execCommand('copy');
-        document.body.removeChild(textarea);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-        console.error('Failed to copy', err);
-    }
-  };
-
-  const formatNumber = (numStr) => {
-    if (numStr === 'Error') return 'Error';
-    if (!numStr) return '0';
-    const [integer, decimal] = numStr.split('.');
-    // Add commas to integer part
-    const formattedInt = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    return decimal ? `${formattedInt}.${decimal}` : formattedInt;
-  };
-
-  // Theme Classes
-  const theme = isDarkMode ? {
-    bg: 'bg-slate-900',
-    displayBg: 'bg-slate-800',
-    text: 'text-white',
-    secondaryText: 'text-slate-400',
-    btnBg: 'bg-slate-700',
-    btnHover: 'hover:bg-slate-600',
-    btnActive: 'active:bg-slate-500',
-    opBtnBg: 'bg-indigo-600',
-    opBtnHover: 'hover:bg-indigo-500',
-    functionBtnBg: 'bg-slate-600',
-    historyBg: 'bg-slate-800',
-    borderColor: 'border-slate-700'
-  } : {
-    bg: 'bg-gray-100',
-    displayBg: 'bg-white',
-    text: 'text-gray-900',
-    secondaryText: 'text-gray-500',
-    btnBg: 'bg-white',
-    btnHover: 'hover:bg-gray-50',
-    btnActive: 'active:bg-gray-200',
-    opBtnBg: 'bg-blue-500 text-white',
-    opBtnHover: 'hover:bg-blue-400',
-    functionBtnBg: 'bg-gray-200',
-    historyBg: 'bg-white',
-    borderColor: 'border-gray-200'
-  };
-
-  const Button = ({ children, onClick, className = '', variant = 'default' }) => {
-    let baseClass = `h-14 sm:h-16 rounded-2xl text-xl font-medium transition-all duration-100 flex items-center justify-center select-none shadow-sm active:scale-95 `;
-    
-    if (variant === 'operator') {
-      baseClass += `${theme.opBtnBg} ${theme.opBtnHover} text-white`;
-    } else if (variant === 'function') {
-      baseClass += `${theme.functionBtnBg} ${theme.btnHover} ${isDarkMode ? 'text-cyan-300' : 'text-cyan-700'}`;
-    } else if (variant === 'danger') {
-      baseClass += `${isDarkMode ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30' : 'bg-red-100 text-red-600 hover:bg-red-200'}`;
-    } else {
-      baseClass += `${theme.btnBg} ${theme.btnHover} ${theme.text}`;
-    }
-
-    return (
-      <button onClick={onClick} className={`${baseClass} ${className}`}>
-        {children}
-      </button>
-    );
+const Button = ({ children, onClick, variant = 'primary', className = '', ...props }) => {
+  const baseStyle = "px-4 py-2 rounded-lg font-medium transition-all duration-200 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed";
+  
+  const variants = {
+    primary: "bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-500/30",
+    secondary: "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700",
+    danger: "bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 hover:bg-rose-200 dark:hover:bg-rose-900/50",
+    ghost: "text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200",
+    icon: "p-2 aspect-square rounded-full"
   };
 
   return (
-    <div className={`min-h-screen w-full flex items-center justify-center p-4 ${theme.bg} font-sans transition-colors duration-300`}>
-      
-      {/* Main Container */}
-      <div className={`relative w-full max-w-sm sm:max-w-md ${theme.displayBg} rounded-3xl shadow-2xl overflow-hidden border ${theme.borderColor}`}>
-        
-        {/* Header */}
-        <div className="flex justify-between items-center p-4 pb-0">
-          <div className="flex gap-2">
-            <button 
-              onClick={() => setShowHistory(!showHistory)} 
-              className={`p-2 rounded-full ${theme.btnHover} ${showHistory ? 'text-indigo-500 bg-indigo-500/10' : theme.secondaryText}`}
-            >
-              <History size={20} />
-            </button>
-            <button 
-              onClick={() => setIsDarkMode(!isDarkMode)} 
-              className={`p-2 rounded-full ${theme.btnHover} ${theme.secondaryText}`}
-            >
-              {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
-            </button>
-          </div>
-          <div className={`text-xs font-bold tracking-widest uppercase ${theme.secondaryText}`}>
-            Scientific
-          </div>
-        </div>
-
-        {/* Display */}
-        <div className="p-6 flex flex-col items-end justify-end h-48 break-all">
-          <div className={`text-lg mb-2 h-6 ${theme.secondaryText} font-medium`}>
-            {expression}
-          </div>
-          <div className="flex items-center gap-2 w-full justify-end">
-            {lastWasResult && (
-               <button 
-                 onClick={copyToClipboard}
-                 className={`p-1.5 rounded-lg transition-colors ${theme.btnHover} ${copied ? 'text-green-500' : theme.secondaryText} opacity-50 hover:opacity-100`}
-                 title="Copy to clipboard"
-               >
-                 {copied ? <Check size={16} /> : <Copy size={16} />}
-               </button>
-            )}
-            <div className={`text-5xl sm:text-6xl font-light tracking-tight ${theme.text} transition-all duration-200`}>
-              {formatNumber(display)}
-            </div>
-          </div>
-        </div>
-
-        {/* Keypad */}
-        <div className={`p-4 grid grid-cols-4 gap-3 sm:gap-4 ${isDarkMode ? 'bg-slate-900/50' : 'bg-gray-50'}`}>
-          
-          {/* Row 1 */}
-          <Button variant="function" onClick={handleClear} className="text-lg">AC</Button>
-          <Button variant="function" onClick={handleBackspace}><Delete size={20} /></Button>
-          <Button variant="function" onClick={handlePercent}>%</Button>
-          <Button variant="operator" onClick={() => handleOperator('/')}>÷</Button>
-
-          {/* Row 2 */}
-          <Button onClick={() => handleNumber('7')}>7</Button>
-          <Button onClick={() => handleNumber('8')}>8</Button>
-          <Button onClick={() => handleNumber('9')}>9</Button>
-          <Button variant="operator" onClick={() => handleOperator('*')}>×</Button>
-
-          {/* Row 3 */}
-          <Button onClick={() => handleNumber('4')}>4</Button>
-          <Button onClick={() => handleNumber('5')}>5</Button>
-          <Button onClick={() => handleNumber('6')}>6</Button>
-          <Button variant="operator" onClick={() => handleOperator('-')}>−</Button>
-
-          {/* Row 4 */}
-          <Button onClick={() => handleNumber('1')}>1</Button>
-          <Button onClick={() => handleNumber('2')}>2</Button>
-          <Button onClick={() => handleNumber('3')}>3</Button>
-          <Button variant="operator" onClick={() => handleOperator('+')}>+</Button>
-
-          {/* Row 5 */}
-          <Button variant="function" onClick={handleToggleSign}>+/-</Button>
-          <Button onClick={() => handleNumber('0')}>0</Button>
-          <Button onClick={handleDecimal}>.</Button>
-          <Button variant="operator" onClick={handleEqual}>=</Button>
-          
-          {/* Scientific Row (Hidden on very small screens if needed, but flex wrap handles it) */}
-        </div>
-
-        {/* Extended Functions Drawer (Bottom) */}
-        <div className={`px-4 pb-4 grid grid-cols-4 gap-3 sm:gap-4 ${isDarkMode ? 'bg-slate-900/50' : 'bg-gray-50'}`}>
-           <Button variant="function" className="h-10 text-sm" onClick={() => handleScientific('sin')}>sin</Button>
-           <Button variant="function" className="h-10 text-sm" onClick={() => handleScientific('cos')}>cos</Button>
-           <Button variant="function" className="h-10 text-sm" onClick={() => handleScientific('sqrt')}>√</Button>
-           <Button variant="function" className="h-10 text-sm" onClick={() => handleScientific('sq')}>x²</Button>
-        </div>
-
-        {/* History Overlay */}
-        <div className={`absolute inset-0 ${theme.historyBg} transition-transform duration-300 z-20 flex flex-col ${showHistory ? 'translate-x-0' : 'translate-x-full'}`}>
-          <div className="flex justify-between items-center p-4 border-b border-gray-200/10">
-            <h3 className={`text-xl font-bold ${theme.text}`}>History</h3>
-            <div className="flex gap-2">
-              <button 
-                onClick={clearHistory}
-                className={`p-2 rounded-lg ${theme.btnHover} text-red-400 hover:text-red-500`}
-                title="Clear History"
-              >
-                <Delete size={20} />
-              </button>
-              <button 
-                onClick={() => setShowHistory(false)}
-                className={`p-2 rounded-lg ${theme.btnHover} ${theme.text}`}
-              >
-                <RotateCcw size={20} className="rotate-90" />
-              </button>
-            </div>
-          </div>
-          
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
-            {history.length === 0 ? (
-              <div className={`text-center mt-10 ${theme.secondaryText}`}>No history yet</div>
-            ) : (
-              history.map((item) => (
-                <div 
-                  key={item.id} 
-                  onClick={() => {
-                    setDisplay(item.result);
-                    setShowHistory(false);
-                    setLastWasResult(true);
-                  }}
-                  className={`p-3 rounded-xl ${isDarkMode ? 'bg-slate-700/50 hover:bg-slate-700' : 'bg-gray-50 hover:bg-gray-100'} cursor-pointer transition-colors`}
-                >
-                  <div className={`text-sm ${theme.secondaryText} text-right mb-1`}>{item.expression} =</div>
-                  <div className={`text-xl ${theme.text} font-medium text-right`}>{formatNumber(item.result)}</div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-      </div>
-      
-      {/* Keyboard Shortcuts Hint */}
-      <div className={`fixed bottom-4 right-4 ${theme.secondaryText} text-xs hidden lg:block opacity-50`}>
-        Keyboard support enabled
-      </div>
-
-    </div>
+    <button 
+      onClick={onClick} 
+      className={`${baseStyle} ${variants[variant]} ${className}`}
+      {...props}
+    >
+      {children}
+    </button>
   );
 };
 
-export default App;
+// --- Main Application ---
+
+export default function App() {
+  // State
+  const [todos, setTodos] = useState(() => {
+    const saved = localStorage.getItem('modern-todos-v1');
+    return saved ? JSON.parse(saved) : [
+      { id: 1, text: 'Welcome to your new Todo List! 👋', completed: false, createdAt: Date.now() },
+      { id: 2, text: 'Try toggling dark mode 🌙', completed: true, createdAt: Date.now() - 100000 },
+    ];
+  });
+  
+  const [inputValue, setInputValue] = useState('');
+  const [filter, setFilter] = useState('all'); // all, active, completed
+  const [darkMode, setDarkMode] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('theme') === 'dark' || 
+             (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    }
+    return false;
+  });
+  const [editingId, setEditingId] = useState(null);
+  const [editValue, setEditValue] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Effects
+  useEffect(() => {
+    localStorage.setItem('modern-todos-v1', JSON.stringify(todos));
+  }, [todos]);
+
+  useEffect(() => {
+    if (darkMode) {
+      document.documentElement.classList.add('dark');
+      localStorage.setItem('theme', 'dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+      localStorage.setItem('theme', 'light');
+    }
+  }, [darkMode]);
+
+  // Handlers
+  const addTodo = (e) => {
+    e.preventDefault();
+    if (!inputValue.trim()) return;
+    
+    const newTodo = {
+      id: Date.now(),
+      text: inputValue.trim(),
+      completed: false,
+      createdAt: Date.now()
+    };
+    
+    setTodos([newTodo, ...todos]);
+    setInputValue('');
+  };
+
+  const toggleTodo = (id) => {
+    setTodos(todos.map(todo => 
+      todo.id === id ? { ...todo, completed: !todo.completed } : todo
+    ));
+  };
+
+  const deleteTodo = (id) => {
+    setTodos(todos.filter(todo => todo.id !== id));
+  };
+
+  const startEditing = (todo) => {
+    setEditingId(todo.id);
+    setEditValue(todo.text);
+  };
+
+  const saveEdit = () => {
+    if (!editValue.trim()) return;
+    setTodos(todos.map(todo => 
+      todo.id === editingId ? { ...todo, text: editValue.trim() } : todo
+    ));
+    setEditingId(null);
+  };
+
+  const clearCompleted = () => {
+    setTodos(todos.filter(todo => !todo.completed));
+  };
+
+  // Stats
+  const completedCount = todos.filter(t => t.completed).length;
+  const totalCount = todos.length;
+  const progress = totalCount === 0 ? 0 : Math.round((completedCount / totalCount) * 100);
+
+  // Filtering
+  const filteredTodos = todos
+    .filter(todo => {
+      if (filter === 'active') return !todo.completed;
+      if (filter === 'completed') return todo.completed;
+      return true;
+    })
+    .filter(todo => todo.text.toLowerCase().includes(searchQuery.toLowerCase()));
+
+  // Get greeting based on time
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
+  };
+
+  return (
+    <div className={`min-h-screen transition-colors duration-300 ${darkMode ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-800'}`}>
+      
+      {/* Header Section */}
+      <div className={`pt-12 pb-24 px-4 sm:px-6 transition-colors duration-300 ${darkMode ? 'bg-indigo-950/30' : 'bg-indigo-500/10'}`}>
+        <div className="max-w-3xl mx-auto space-y-8">
+          
+          {/* Top Bar */}
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-indigo-500 to-purple-500 bg-clip-text text-transparent">
+                Vishal Task Master
+              </h1>
+              <p className={`mt-1 font-medium ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                {getGreeting()}, let's get things done.
+              </p>
+            </div>
+            
+            <Button 
+              variant="secondary" 
+              className="!p-2.5 !rounded-full"
+              onClick={() => setDarkMode(!darkMode)}
+              title="Toggle Theme"
+            >
+              {darkMode ? <Sun size={20} className="text-amber-400" /> : <Moon size={20} className="text-indigo-600" />}
+            </Button>
+          </div>
+
+          {/* Progress Card */}
+          <div className={`p-6 rounded-2xl shadow-xl backdrop-blur-sm border transition-all duration-300 ${
+            darkMode 
+              ? 'bg-slate-800/50 border-slate-700/50 shadow-slate-900/20' 
+              : 'bg-white/80 border-white/60 shadow-indigo-100'
+          }`}>
+            <div className="flex justify-between items-end mb-4">
+              <div>
+                <span className="text-4xl font-bold">{progress}%</span>
+                <span className={`ml-2 text-sm font-medium ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                  completed
+                </span>
+              </div>
+              <div className={`text-sm font-medium px-3 py-1 rounded-full ${
+                darkMode ? 'bg-indigo-500/20 text-indigo-300' : 'bg-indigo-50 text-indigo-600'
+              }`}>
+                {completedCount} / {totalCount} Tasks
+              </div>
+            </div>
+            <div className={`h-3 w-full rounded-full overflow-hidden ${darkMode ? 'bg-slate-700' : 'bg-slate-100'}`}>
+              <div 
+                className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-1000 ease-out"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      {/* Main Content Area - Overlaps Header */}
+      <main className="max-w-3xl mx-auto px-4 sm:px-6 -mt-12 pb-20">
+        
+        {/* Controls Bar */}
+        <div className="flex flex-col sm:flex-row gap-4 mb-6">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+            <input
+              type="text"
+              placeholder="Search tasks..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className={`w-full pl-10 pr-4 py-3 rounded-xl border outline-none transition-all ${
+                darkMode 
+                  ? 'bg-slate-800 border-slate-700 focus:border-indigo-500 placeholder-slate-500' 
+                  : 'bg-white border-slate-200 focus:border-indigo-500 focus:shadow-md placeholder-slate-400'
+              }`}
+            />
+          </div>
+          
+          <div className={`flex p-1 rounded-xl border ${
+            darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'
+          }`}>
+            {['all', 'active', 'completed'].map((f) => (
+              <button
+                key={f}
+                onClick={() => setFilter(f)}
+                className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium capitalize transition-all duration-200 ${
+                  filter === f 
+                    ? (darkMode ? 'bg-slate-700 text-white shadow-sm' : 'bg-indigo-50 text-indigo-700 shadow-sm')
+                    : (darkMode ? 'text-slate-400 hover:text-slate-200' : 'text-slate-500 hover:text-slate-700')
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Add Todo Input */}
+        <form onSubmit={addTodo} className="relative mb-8 group">
+          <input
+            type="text"
+            value={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
+            placeholder="What needs to be done?"
+            className={`w-full p-4 pr-16 rounded-2xl border-2 outline-none transition-all text-lg ${
+              darkMode 
+                ? 'bg-slate-800 border-slate-700 focus:border-indigo-500 placeholder-slate-500' 
+                : 'bg-white border-slate-200 focus:border-indigo-500 focus:shadow-lg placeholder-slate-400'
+            }`}
+          />
+          <button
+            type="submit"
+            disabled={!inputValue.trim()}
+            className="absolute right-2 top-2 bottom-2 aspect-square bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl flex items-center justify-center transition-all disabled:opacity-50 disabled:scale-95 shadow-md shadow-indigo-500/20 active:scale-90"
+          >
+            <Plus size={24} strokeWidth={2.5} />
+          </button>
+        </form>
+
+        {/* Todo List */}
+        <div className="space-y-3">
+          {filteredTodos.length === 0 ? (
+            <div className="text-center py-20 opacity-50">
+              <div className="inline-flex p-4 rounded-full bg-slate-200 dark:bg-slate-800 mb-4">
+                <LayoutList size={32} />
+              </div>
+              <p className="text-lg font-medium">No tasks found</p>
+              <p className="text-sm mt-1">
+                {filter === 'all' ? "Add a task to get started!" : `No ${filter} tasks right now.`}
+              </p>
+            </div>
+          ) : (
+            filteredTodos.map((todo) => (
+              <div 
+                key={todo.id}
+                className={`group relative p-4 rounded-xl border transition-all duration-200 hover:shadow-md ${
+                  darkMode 
+                    ? 'bg-slate-800 border-slate-700 hover:border-slate-600' 
+                    : 'bg-white border-slate-200 hover:border-indigo-200'
+                } ${todo.completed ? 'opacity-75' : ''}`}
+              >
+                <div className="flex items-center gap-4">
+                  <button 
+                    onClick={() => toggleTodo(todo.id)}
+                    className={`flex-shrink-0 transition-colors ${
+                      todo.completed 
+                        ? 'text-emerald-500' 
+                        : (darkMode ? 'text-slate-600 hover:text-emerald-500' : 'text-slate-300 hover:text-emerald-500')
+                    }`}
+                  >
+                    {todo.completed ? (
+                      <CheckCircle2 size={26} className="fill-current" />
+                    ) : (
+                      <Circle size={26} />
+                    )}
+                  </button>
+
+                  {editingId === todo.id ? (
+                    <div className="flex-1 flex gap-2">
+                      <input
+                        type="text"
+                        value={editValue}
+                        onChange={(e) => setEditValue(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && saveEdit()}
+                        className={`flex-1 bg-transparent outline-none border-b-2 ${
+                          darkMode ? 'border-indigo-500' : 'border-indigo-500'
+                        }`}
+                        autoFocus
+                      />
+                      <button onClick={saveEdit} className="text-emerald-500 hover:bg-emerald-500/10 p-1 rounded">
+                        <Check size={18} />
+                      </button>
+                      <button onClick={() => setEditingId(null)} className="text-rose-500 hover:bg-rose-500/10 p-1 rounded">
+                        <X size={18} />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex-1 min-w-0">
+                      <p 
+                        className={`text-lg truncate transition-all ${
+                          todo.completed 
+                            ? 'line-through text-slate-400 dark:text-slate-500 decoration-2 decoration-slate-300 dark:decoration-slate-600' 
+                            : ''
+                        }`}
+                        onDoubleClick={() => startEditing(todo)}
+                      >
+                        {todo.text}
+                      </p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className={`text-xs flex items-center gap-1 ${
+                          darkMode ? 'text-slate-500' : 'text-slate-400'
+                        }`}>
+                          <Calendar size={12} />
+                          {new Date(todo.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className={`flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity ${
+                    // On mobile, always show actions or use a swipe (simplified here for brevity)
+                    'max-sm:opacity-100'
+                  }`}>
+                    {!editingId && (
+                      <>
+                        <button 
+                          onClick={() => startEditing(todo)}
+                          className="p-2 text-slate-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-lg transition-colors"
+                        >
+                          <Edit2 size={18} />
+                        </button>
+                        <button 
+                          onClick={() => deleteTodo(todo.id)}
+                          className="p-2 text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg transition-colors"
+                        >
+                          <Trash2 size={18} />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Footer Actions */}
+        {todos.length > 0 && (
+          <div className="mt-8 flex justify-between items-center text-sm border-t pt-6 border-dashed border-slate-200 dark:border-slate-700">
+             <p className="text-slate-500">
+               {completedCount} of {totalCount} tasks completed
+             </p>
+             {completedCount > 0 && (
+               <Button 
+                 variant="ghost" 
+                 onClick={clearCompleted}
+                 className="!text-xs !py-1 !px-3"
+               >
+                 Clear Completed
+               </Button>
+             )}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
